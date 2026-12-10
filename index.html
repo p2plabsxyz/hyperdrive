@@ -79,11 +79,38 @@
     font-weight: 600;
   }
 
-  .hd-field span { opacity: 0.72; }
+  .hd-field > span:not(.hd-select) { opacity: 0.72; }
+
+  /* Every dropdown draws its own arrow, with the same room on its right,
+     where the browser's own sat against the border. */
+  .hd-select {
+    position: relative;
+    display: block;
+  }
+
+  .hd-select::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    width: 12px;
+    height: 12px;
+    margin-top: -6px;
+    background: currentColor;
+    opacity: 0.75;
+    pointer-events: none;
+    /* Bootstrap Icons chevron-down (MIT). */
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
 
   select {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
     min-width: 180px;
-    padding: 9px 12px;
+    padding: 9px 40px 9px 12px;
     border: 1px solid var(--hd-line);
     border-radius: 10px;
     background: var(--hd-surface);
@@ -91,6 +118,12 @@
     font: inherit;
     font-size: 14px;
     font-weight: 400;
+    cursor: pointer;
+  }
+
+  select:focus-visible {
+    border-color: var(--hd-accent);
+    outline: none;
   }
 
   #visibilityHelp {
@@ -256,8 +289,7 @@
     font-size: 14px;
   }
 
-  .hd-search:focus-visible,
-  #kindFilter:focus-visible {
+  .hd-search:focus-visible {
     border-color: var(--hd-accent);
     outline: none;
   }
@@ -296,17 +328,21 @@
   <section class="hd-options" aria-label="How to share">
     <label class="hd-field" for="protocolSelect">
       <span>Network</span>
-      <select id="protocolSelect">
-        <option value="hyper" selected>hyper://</option>
-        <option value="ipfs">ipfs://</option>
-      </select>
+      <span class="hd-select">
+        <select id="protocolSelect">
+          <option value="hyper" selected>hyper://</option>
+          <option value="ipfs">ipfs://</option>
+        </select>
+      </span>
     </label>
     <label class="hd-field" id="visibilityControl" for="visibilitySelect">
       <span>Who can open it</span>
-      <select id="visibilitySelect">
-        <option value="public" selected>Public</option>
-        <option value="private">Private</option>
-      </select>
+      <span class="hd-select">
+        <select id="visibilitySelect">
+          <option value="public" selected>Public</option>
+          <option value="private">Private</option>
+        </select>
+      </span>
     </label>
   </section>
   <p id="visibilityHelp" class="hd-muted"></p>
@@ -331,11 +367,13 @@
     <input type="search" id="listSearch" class="hd-search" placeholder="Search files and folders" aria-label="Search files and folders" autocomplete="off" spellcheck="false" hidden />
     <label class="hd-field" for="kindFilter">
       <span>Show</span>
-      <select id="kindFilter">
-        <option value="all">Files and folders</option>
-        <option value="file">Files</option>
-        <option value="folder">Folders</option>
-      </select>
+      <span class="hd-select">
+        <select id="kindFilter">
+          <option value="all">Files and folders</option>
+          <option value="file">Files</option>
+          <option value="folder">Folders</option>
+        </select>
+      </span>
     </label>
   </section>
   <p id="noMatches" class="hd-muted" role="status" hidden></p>
