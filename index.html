@@ -6,6 +6,7 @@
 <title>Hyperdrive</title>
 <style>
   @import url("browser://theme/index.css");
+  @import url("browser://theme/ask.css");
 
   :root {
     --hd-text: var(--browser-theme-text-color, #ffffff);
@@ -194,6 +195,10 @@
   }
 
   .hd-button:hover { filter: brightness(1.08); }
+
+  .hd-button--danger { color: var(--hd-error); }
+
+  .hd-button:disabled { opacity: 0.6; cursor: default; }
 
   .hd-uploads h2 {
     margin: 32px 0 12px;
@@ -394,7 +399,7 @@
   </section>
 
   <p class="hd-muted hd-footnote">
-    What you share in public is listed in <a href="peersky://settings/p2p-data">Settings &gt; P2P data</a>, to find it again or clear it from the list.
+    What you share in public is listed in <a href="peersky://settings/p2p-data">Settings &gt; P2P data</a>, to find it again or delete it.
   </p>
 </main>
 <script type="module" src="./app-welcome.js"></script>
@@ -674,6 +679,48 @@
       return copy;
   }
 
+  // Delete on an upload: it goes from its drive, or from IPFS here, and its
+  // space is freed. Older PeerSky has no such call, and no button shows.
+  const uploadsApi = window.electronAPI && window.electronAPI.uploads;
+  const canDelete = !!uploadsApi && typeof uploadsApi.delete === 'function';
+
+  async function askFirst(question) {
+      const { askFirst: ask } = await import('peersky://static/js/ask-first.js');
+      return ask(question);
+  }
+
+  function deleteButton(url, name, item, { isPrivate = false } = {}) {
+      const button = element('button', 'hd-button hd-button--quiet hd-button--danger', 'Delete');
+      button.type = 'button';
+      button.setAttribute('aria-label', `Delete ${name}`);
+      button.onclick = async () => {
+          const sure = await askFirst({
+              title: `Delete ${name}?`,
+              text: isPrivate
+                  ? 'It is deleted from this computer and from your other devices, and its space is freed. This cannot be undone.'
+                  : 'It is deleted from this computer and its space is freed. Copies other people already have stay with them. This cannot be undone.',
+              yes: 'Delete'
+          });
+          if (!sure) return;
+          button.disabled = true;
+          let result;
+          try {
+              result = await uploadsApi.delete(url);
+          } catch (error) {
+              result = { ok: false, error: error.message };
+          }
+          if (!result || !result.ok) {
+              button.disabled = false;
+              addError(name, (result && result.error) || 'It could not be deleted', 'delete');
+              return;
+          }
+          item.remove();
+          uploadsTitle.hidden = uploadListBox.children.length === 0;
+          if (isPrivate) refreshOwnFiles();
+      };
+      return button;
+  }
+
   // What the search and the Show menu go by.
   function markKind(item, kind, name) {
       item.dataset.kind = kind;
@@ -695,6 +742,7 @@
       open.rel = 'noopener noreferrer';
       item.append(open);
       item.append(copyButton(url));
+      if (canDelete) item.append(deleteButton(url, name || url, item));
       addItem(item);
   }
 
@@ -731,7 +779,7 @@
   }
 
   // A private file or folder: where it is, how big, and a way to open it.
-  function privateFileItem(file, where, { isNew = false } = {}) {
+  function privateFileItem(file, where, { isNew = false, own = false } = {}) {
       const item = markKind(element('li', 'hd-item'), file.type === 'directory' ? 'folder' : 'file', file.name);
       const text = element('div', 'hd-item-text');
       text.append(element('span', 'hd-item-name', file.type === 'directory' ? `${file.name}/` : file.name));
@@ -748,6 +796,7 @@
       // Opens only on your own devices, so it can go to your phone or into
       // your chat with yourself.
       item.append(copyButton(file.url));
+      if (own && canDelete) item.append(deleteButton(file.url, file.name, item, { isPrivate: true }));
       return item;
   }
 
@@ -822,7 +871,7 @@
       }
       if (request !== ownFilesRequest) return;
       const files = Array.isArray(listed && listed.files) ? listed.files : [];
-      ownFileList.replaceChildren(...files.map((file) => privateFileItem(file, uploadedOn(file.timestamp))));
+      ownFileList.replaceChildren(...files.map((file) => privateFileItem(file, uploadedOn(file.timestamp), { own: true })));
       ownFiles.hidden = files.length === 0;
   }
 
@@ -839,10 +888,10 @@
       refreshOwnFiles();
   });
 
-  function addError(name, text) {
+  function addError(name, text, action = 'share') {
       const item = element('li', 'hd-item hd-item--error');
       const words = element('div', 'hd-item-text');
-      words.append(element('span', 'hd-item-name', `Could not share ${name}`));
+      words.append(element('span', 'hd-item-name', `Could not ${action} ${name}`));
       if (text) words.append(element('span', 'hd-muted', text));
       item.append(words);
       addItem(item);
